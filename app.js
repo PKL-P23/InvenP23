@@ -9,6 +9,7 @@ import {
   historyPage,
   labels,
   matchingLabelAssets,
+  labelReviewItems,
   fillLabelPreviews,
   pageResults,
   assetDetail,
@@ -16,7 +17,7 @@ import {
   paperLabel,
   labelSvg,
   assetUrl,
-} from './pages.js?v=pilih-label-1';
+} from './pages.js?v=tinjau-label-1';
 import { transactionForm, transactionScanner } from './transaction.js?v=short-1';
 
 const $ = (s) => document.querySelector(s),
@@ -38,6 +39,7 @@ function saveLabelSelection() {
 }
 const c = {
   selectedLabels: readLabelSelection(),
+  labelReviewOpen: false,
   data: null,
   etag: null,
   session: { admin: null, baseUrl: serviceOrigin },
@@ -532,6 +534,7 @@ function updateLabelSelectionControls() {
   bar.querySelector('[role="status"]').textContent = count + ' label dipilih';
   bar.querySelector('[data-action="print-selected"]').disabled = count === 0;
   bar.querySelector('[data-action="clear-label-selection"]').disabled = count === 0;
+  if (c.labelReviewOpen) page.querySelector('#label-review').innerHTML = labelReviewItems(c);
 }
 function preparePrintSheet(units) {
   const pages = [];
@@ -665,6 +668,18 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('button,[data-action]');
   if (!el) return;
   const d = el.dataset;
+  if (d.removeLabel) {
+    const row = el.closest('li');
+    const adjacent = row.nextElementSibling || row.previousElementSibling;
+    const nextFocus = adjacent?.querySelector('button').id || 'label-review-toggle';
+    c.selectedLabels.delete(d.removeLabel);
+    const checkbox = document.getElementById('label-choice-' + d.removeLabel);
+    if (checkbox) checkbox.checked = false;
+    saveLabelSelection();
+    updateLabelSelectionControls();
+    document.getElementById(nextFocus)?.focus();
+    return;
+  }
   if (d.saveQr) {
     try { await saveQr(d.saveQr); } catch (err) { toast(err.message); }
     return;
@@ -748,6 +763,15 @@ document.addEventListener('click', async (e) => {
     case 'add':
       adminDialog('add');
       break;
+    case 'review-labels': {
+      c.labelReviewOpen = !c.labelReviewOpen;
+      el.setAttribute('aria-expanded', String(c.labelReviewOpen));
+      el.querySelector('span').textContent = c.labelReviewOpen ? 'Tutup pilihan' : 'Lihat pilihan';
+      const review = page.querySelector('#label-review');
+      review.hidden = !c.labelReviewOpen;
+      review.innerHTML = c.labelReviewOpen ? labelReviewItems(c) : '';
+      break;
+    }
     case 'print-selected':
       printLabels([...c.selectedLabels]);
       break;

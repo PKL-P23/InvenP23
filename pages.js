@@ -352,6 +352,18 @@ export function matchingLabelAssets(c) {
     isMatch(q, [a.name, printName(a.name), a.code, a.originalCode, a.location]));
 }
 
+export function labelReviewItems(c) {
+  if (!c.selectedLabels.size) return '<p class="review-empty">Belum ada label yang dipilih.</p>';
+  const rows = Array.from(c.selectedLabels, code => {
+    const asset = c.byCode.get(code);
+    const group = inventoryCategory(asset);
+    const [, groupName] = inventoryCategories.find(([key]) => key === group);
+    return `<li><div><strong>${esc(asset.name)}</strong><small>${esc(code)} · ${esc(groupName)}</small></div>
+      <button type="button" class="text-link" id="review-remove-${esc(code)}" data-remove-label="${esc(code)}" aria-label="Batal pilih ${esc(code)} · ${esc(asset.name)}">Batal pilih</button></li>`;
+  });
+  return '<ul aria-label="Barang yang dipilih">' + rows.join('') + '</ul>';
+}
+
 export function labels(c, resultsOnly = false) {
   const f = c.filters.labels;
   const units = matchingLabelAssets(c);
@@ -375,8 +387,10 @@ export function labels(c, resultsOnly = false) {
     <div class="label-selection" role="group" aria-label="Pilihan cetak">
       <strong role="status" aria-live="polite" aria-atomic="true">${selected} label dipilih</strong>
       <button type="button" class="text-link" data-action="clear-label-selection"${selected ? '' : ' disabled'}>Kosongkan pilihan</button>
+      <button type="button" class="btn" id="label-review-toggle" data-action="review-labels" aria-expanded="${c.labelReviewOpen}" aria-controls="label-review">${icon('list', 17)}<span>${c.labelReviewOpen ? 'Tutup pilihan' : 'Lihat pilihan'}</span></button>
       <button type="button" class="btn primary" data-action="print-selected"${selected ? '' : ' disabled'}>${icon('printer', 17)}Cetak pilihan</button>
-    </div><div data-filter-results="labels">${results}</div></section>`;
+    </div><section id="label-review" class="label-review" aria-label="Rincian pilihan cetak"${c.labelReviewOpen ? '' : ' hidden'}>${c.labelReviewOpen ? labelReviewItems(c) : ''}</section>
+    <div data-filter-results="labels">${results}</div></section>`;
 }
 
 export function assetDetail(c, code) {
