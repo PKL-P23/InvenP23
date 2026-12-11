@@ -58,12 +58,14 @@ export const esc = (value) =>
     /[&<>"']/g,
     (s) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s],
   );
-export const dt = (iso, options) =>
-  iso
-    ? new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...options }).format(
-        new Date(iso),
-      )
-    : '—';
+const dateFormatters = new Map();
+export function dt(iso, options) {
+  if (!iso) return '—';
+  const key = JSON.stringify(options);
+  if (!dateFormatters.has(key))
+    dateFormatters.set(key, new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...options }));
+  return dateFormatters.get(key).format(new Date(iso));
+}
 export const dayKey = (iso) => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 10);
 export const shortDate = (iso) => dt(iso, { day: '2-digit', month: 'short', year: 'numeric' });
 export const time = (iso) => dt(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

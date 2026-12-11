@@ -136,3 +136,13 @@
 @media print {
   .theme-toggle { display: none !important; }
 }
+
+@media screen {
+  .pager { flex-wrap: wrap; padding-right: calc(var(--theme-button-size) + var(--theme-button-gap) + 8px); }
+  .pager button, form button[type="submit"] { touch-action: manipulation; }
+  .pager .btn:not(:disabled):active { transition: none; }
+  [data-qr-preview] { aspect-ratio: 1; }
+}
+@media screen and (max-width: 900px) {
+  [data-filter-results] { scroll-margin-top: calc(68px + env(safe-area-inset-top)); }
+}

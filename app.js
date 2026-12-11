@@ -1,6 +1,6 @@
-import { pageHref, serviceOrigin, routePath } from './hosting.js';
+import { pageHref, serviceOrigin, routePath } from './hosting.js?v=fast-1';
 import { loanStage, stageLabels, latestEvent } from './workflow.js';
-import { icon, esc, dt, assetPath, stamp, empty, statuses, dutyCodeField } from './view.js';
+import { icon, esc, dt, assetPath, stamp, empty, statuses, dutyCodeField } from './view.js?v=fast-1';
 import {
   shell,
   sections,
@@ -9,11 +9,13 @@ import {
   historyPage,
   labels,
   matchingLabelAssets,
+  fillLabelPreviews,
+  pageResults,
   assetDetail,
   adminPage,
   paperLabel,
   assetUrl,
-} from './pages.js?v=teal-1';
+} from './pages.js?v=fast-1';
 import { transactionForm, transactionScanner } from './transaction.js?v=short-1';
 
 const $ = (s) => document.querySelector(s),
@@ -146,7 +148,7 @@ async function refresh(force = false) {
     });
     if (order < latestFetch) return;
     const wasOffline = c.offline;
-    if (res.status === 304) {
+    if (res.status === 304 || (res.ok && c.etag && res.headers.get('ETag') === c.etag)) {
       c.offline = false;
       if (wasOffline || shownDay !== dt(new Date().toISOString(), { day: 'numeric' })) render();
       return;
@@ -296,6 +298,8 @@ function render(preserve = true) {
   page.setAttribute('aria-busy', String(!c.data && !c.offline));
   page.innerHTML = pendingAlert + connection + content;
   restore(memory);
+  if (p === '/label') void fillLabelPreviews(c, page);
+  if (dutyProgress) updateDutyProgress();
 }
 function stopCamera() {
   camera?.stop();
@@ -362,16 +366,43 @@ function receipt(r) {
     `<div class="receipt-mark">${icon('check', 24)}</div><h3 class="receipt-title">${esc(r.name || unit?.name || r.code)}</h3><dl><div><dt>Kode unit</dt><dd>${esc(r.code)}</dd></div>${r.borrower ? `<div><dt>Nama peminjam</dt><dd>${esc(r.borrower)}</dd></div>` : ''}<div><dt>${r.kind === 'borrow' ? 'Waktu pinjam' : ['return', 'verify'].includes(r.kind) ? 'Waktu kembali' : 'Waktu perubahan'}</dt><dd>${esc(stamp(r.time))}</dd></div></dl><div class="row-actions"><button class="btn primary" data-action="close">Selesai</button><a class="btn" data-nav href="${pageHref(assetPath(r.code))}">Buka aset</a></div>`,
   );
 }
+let dutyProgress = null;
+function updateDutyProgress() {
+  for (const form of document.querySelectorAll('form[data-form="borrow"], form[data-form="return"], form[data-form="duty-retry"]')) {
+    const button = form.querySelector('button[type="submit"]');
+    if (!button) continue;
+    const applies = dutyProgress && (form.dataset.form === 'duty-retry' ||
+      (form.dataset.code === dutyProgress.code && form.dataset.form === dutyProgress.kind));
+    if (applies) {
+      button.dataset.idleText ??= button.lastChild.textContent;
+      button.lastChild.textContent = dutyProgress.label;
+      button.disabled = true;
+      form.setAttribute('aria-busy', 'true');
+    } else if (button.dataset.idleText) {
+      button.lastChild.textContent = button.dataset.idleText;
+      delete button.dataset.idleText;
+      button.disabled = false;
+      form.removeAttribute('aria-busy');
+    }
+  }
+}
+
 async function submitOperation(op, accessCode) {
   if (busy) return false;
   busy = true;
   keepPending(op);
+  const duty = op.kind === 'borrow' || op.kind === 'return';
+  if (duty) {
+    dutyProgress = { code: op.payload.code, kind: op.kind, label: 'Menyimpan…' };
+    updateDutyProgress();
+  }
   const formButton = op.kind === 'delete' ? modal.querySelector('[data-form="delete"] button[type="submit"]') : document.activeElement?.closest('button');
-  if (formButton) formButton.disabled = true;
+  if (!duty && formButton) formButton.disabled = true;
   try {
     const body = accessCode === undefined ? op.payload : { ...op.payload, accessCode };
     const r = await post('/api/actions/' + op.kind, body);
     keepPending(null);
+    if (duty) { dutyProgress.label = 'Tersimpan'; updateDutyProgress(); }
     await refresh(true);
     receipt(r);
     if (c.session.admin && route() === '/pengelola') fetchAudit();
@@ -379,7 +410,7 @@ async function submitOperation(op, accessCode) {
   } catch (err) {
     if (err.status && err.status < 500) {
       keepPending(null);
-      await refresh(true);
+      if (!duty || [404, 409, 410].includes(err.status)) await refresh(true);
       if (op.kind === 'delete' && err.status === 403) {
         c.session.admin = null;
         c.audit = [];
@@ -402,7 +433,8 @@ async function submitOperation(op, accessCode) {
     return false;
   } finally {
     busy = false;
-    if (formButton?.isConnected) formButton.disabled = false;
+    if (duty) { dutyProgress = null; updateDutyProgress(); }
+    else if (formButton?.isConnected) formButton.disabled = false;
   }
 }
 function mutate(kind, fields, accessCode) {
@@ -613,8 +645,17 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (d.page) {
-    c.filters[d.page].page = Number(d.num);
-    render(false);
+    const results = el.closest('[data-filter-results]');
+    if (!results || el.disabled) return;
+    const section = d.page;
+    c.filters[section].page = Number(d.num);
+    results.tabIndex = -1;
+    results.setAttribute('role', 'region');
+    results.setAttribute('aria-label', 'Halaman ' + c.filters[section].page);
+    results.focus({ preventScroll: true });
+    results.scrollIntoView({ block: 'start', behavior: 'instant' });
+    results.innerHTML = pageResults(c, section);
+    if (section === 'labels') void fillLabelPreviews(c, page);
     return;
   }
   if (d.showQr) {
@@ -695,6 +736,7 @@ document.addEventListener('input', (e) => {
       const next = draft.content.querySelector(selector), live = page.querySelector(selector);
       if (next && live) live.replaceChildren(...next.childNodes);
     }
+    if (k === 'labels') void fillLabelPreviews(c, page);
   }
 });
 document.addEventListener('change', (e) => {
@@ -822,7 +864,7 @@ async function initialize() {
   await refresh(true);
   if (c.session.admin && route() === '/pengelola') fetchAudit();
   setInterval(async () => {
-    if (document.hidden || polling) return;
+    if (document.hidden || polling || busy) return;
     polling = true;
     try {
       await refresh();

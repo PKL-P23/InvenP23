@@ -1,4 +1,4 @@
-import { pageHref, serviceOrigin } from './hosting.js';
+import { pageHref } from './hosting.js?v=fast-1';
 import { historyOverview } from './dashboard.js';
 import { loanStage, stageLabels, latestEvent } from './workflow.js';
 import {
@@ -19,7 +19,7 @@ import {
   pager,
   borrowerFields,
   dutyCodeField,
-} from './view.js';
+} from './view.js?v=fast-1';
 
 export const sections = [
   ['/', 'Riwayat', 'history'],
@@ -124,7 +124,7 @@ function catalogRow(c, asset, key) {
   return `<tr>${name}${person}<td class="unit-location">${esc(asset.location)}</td>${status}<td class="qr-col">${singleLabel(asset.code)}</td></tr>`;
 }
 
-function inventoryPanel(c, key) {
+function inventoryPanel(c, key, resultsOnly = false) {
   const f = c.filters[key], lending = key === 'lending', admin = key === 'adminCatalog';
   const grouped = c.data.assets.filter(a => !a.archived &&
     (key !== 'inventory' || !c.active.has(a.code)) &&
@@ -141,15 +141,17 @@ function inventoryPanel(c, key) {
   const items = rows.slice((f.page - 1) * limit, f.page * limit);
   const columns = lending ? '<th>Status</th><th>Tindakan</th>' : `${admin ? '<th>Peminjam</th>' : ''}<th>Lokasi simpan</th><th>Status</th><th class="qr-col">Label</th>`;
   const sizeOptions = [['50','50 aset per halaman'], ['100','100 aset per halaman'], ['all','Semua aset']];
+  const results = `${items.length
+      ? `<div class="table-wrap"><table class="asset-table${lending ? ' lending-table' : ''}"><thead><tr><th>Nama dan kode barang</th>${columns}</tr></thead><tbody>${items.map(a => catalogRow(c, a, key)).join('')}</tbody></table></div>`
+      : empty(key === 'inventory' ? 'Tidak ada aset tersedia' : 'Aset tidak ditemukan', 'Coba kode, nama barang, atau kelompok lain.')}
+    ${rows.length > limit ? pager(rows.length, f.page, limit, key) : ''}`;
+  if (resultsOnly) return results;
   return `<section class="panel inventory"><div class="panel-head"><h2>${key === 'inventory' ? 'Aset tersedia' : 'Unit terdaftar'}</h2><small data-result-count="${key}">${countText(rows.length, 'unit')}</small></div>
     <div class="inventory-controls">${searchBox(key, f.q, admin ? 'Cari aset atau peminjam' : 'Cari kode atau nama barang')}
       <label class="filterbox">${icon('box', 15)}<select id="${key}-size" data-page-size="${key}" aria-label="Jumlah aset per halaman">${statuses(f.pageSize, sizeOptions)}</select></label></div>
     ${categoryButtons(key, f.category)}
     ${admin ? `<div class="inventory-controls">${inventoryStatusTabs(grouped, c, f)}</div>` : ''}
-    <div data-filter-results="${key}">${items.length
-      ? `<div class="table-wrap"><table class="asset-table${lending ? ' lending-table' : ''}"><thead><tr><th>Nama dan kode barang</th>${columns}</tr></thead><tbody>${items.map(a => catalogRow(c, a, key)).join('')}</tbody></table></div>`
-      : empty(key === 'inventory' ? 'Tidak ada aset tersedia' : 'Aset tidak ditemukan', 'Coba kode, nama barang, atau kelompok lain.')}
-    ${rows.length > limit ? pager(rows.length, f.page, limit, key) : ''}</div></section>`;
+    <div data-filter-results="${key}">${results}</div></section>`;
 }
 export function inventory(c) {
   return pageTitle('Daftar aset', 'Lihat barang yang tersedia dan lokasi simpannya.',
@@ -195,7 +197,7 @@ function historyTable(c, rows, admin = false, detailed = false) {
   }).join('');
   return `<div class="table-wrap"><table class="history-table"><thead><tr><th>Aset</th><th>Peminjaman</th><th>Pengembalian</th><th>Status</th>${admin ? '<th>Tindakan</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
-export function historyPage(c) {
+export function historyPage(c, resultsOnly = false) {
   const f = c.filters.history,
     size = 15;
   const dated = (iso) =>
@@ -207,6 +209,8 @@ export function historyPage(c) {
       [l.requested_at, l.borrowed_at, l.return_requested_at, l.returned_at].some(dated),
   ).sort((a, b) => latestEvent(b).localeCompare(latestEvent(a)));
   f.page = Math.min(f.page, Math.max(1, Math.ceil(rows.length / size)));
+  const results = `${!rows.length && (f.q || f.status !== 'all' || f.from || f.to) ? empty('Peminjaman tidak ditemukan', 'Coba kata kunci atau filter lain.') : historyTable(c, rows.slice((f.page - 1) * size, f.page * size), Boolean(c.session.admin))}${pager(rows.length, f.page, size, 'history')}`;
+  if (resultsOnly) return results;
   const overview = historyOverview(c.data.loans);
   const date = dt(new Date().toISOString(), {weekday:'long', day:'numeric', month:'long', year:'numeric'});
   return (
@@ -214,10 +218,17 @@ export function historyPage(c) {
     ${overview.lead}${overview.activity}${overview.status}
     <section class="panel history-feed"><div class="panel-head"><div class="head-pair"><span class="title-icon">${icon('ledger', 18)}</span><h2>Peminjaman</h2></div><small data-result-count="history">${countText(rows.length, 'peminjaman')}</small></div>
     <div class="tools-row history-tools ${f.expanded ? 'expanded' : ''}">${searchBox('history', f.q, 'Cari peminjaman')}<button class="btn filter-toggle" type="button" data-action="history-filters" aria-controls="history-filter-fields" aria-expanded="${Boolean(f.expanded)}">${icon('filter', 16)}Filter${f.from || f.to || f.status !== 'all' ? ' aktif' : ''}</button><div class="history-filter-fields" id="history-filter-fields">${selectBox('history', f.status, historyStates)}<label>Dari <input type="date" data-date="from" value="${esc(f.from)}" max="${esc(f.to || '9999-12-31')}"></label><label>Sampai <input type="date" data-date="to" value="${esc(f.to)}" min="${esc(f.from)}"></label>${f.from || f.to || f.status !== 'all' ? '<button class="text-link" type="button" data-action="clear-history">Hapus filter</button>' : ''}</div></div>
-    <div data-filter-results="history">${!rows.length && (f.q || f.status !== 'all' || f.from || f.to) ? empty('Peminjaman tidak ditemukan', 'Coba kata kunci atau filter lain.') : historyTable(c, rows.slice((f.page - 1) * size, f.page * size), Boolean(c.session.admin))}${pager(rows.length, f.page, size, 'history')}</div></section></div>`
+    <div data-filter-results="history">${results}</div></section></div>`
   );
 }
 const qrCache = new Map();
+export function pageResults(c, section) {
+  if (section === 'history') return historyPage(c, true);
+  if (section === 'labels') return labels(c, true);
+  if (section === 'approvals') return approvalQueue(c, true);
+  return inventoryPanel(c, section, true);
+}
+
 export function assetUrl(c, code) {
   return new URL(pageHref(assetPath(code)), new URL('./', location.href)).href;
 }
@@ -231,8 +242,49 @@ export function qrImage(c, code) {
   }
   return qrCache.get(address);
 }
-export function paperLabel(c, a) {
-  return `<article class="paper-label"><div class="qr-stack"><div class="qrcode" role="img" aria-label="Kode QR ${esc(a.code)}">${qrImage(c, a.code)}</div><strong class="print-code">${esc(a.code)}</strong></div><div><div class="print-brand">PinjamBalik</div><strong>${esc(a.name)}</strong><small>${esc(a.location)}</small></div></article>`;
+let previewWorker;
+let drawingPreviews = false;
+
+export async function fillLabelPreviews(c, root) {
+  if (drawingPreviews || !root.querySelector('[data-qr-preview]')) return;
+  drawingPreviews = true;
+  try {
+    let slot;
+    while ((slot = root.querySelector('[data-qr-preview]'))) {
+      const code = slot.dataset.qrPreview;
+      const address = assetUrl(c, code);
+      if (!qrCache.has(address) && previewWorker !== null) {
+        try {
+          previewWorker ??= new Worker(new URL('./qr-preview.js', import.meta.url));
+          const svg = await new Promise((resolve, reject) => {
+            previewWorker.onmessage = event => resolve(event.data);
+            previewWorker.onerror = reject;
+            previewWorker.onmessageerror = reject;
+            previewWorker.postMessage(address);
+          });
+          qrCache.set(address, svg);
+        } catch {
+          previewWorker?.terminate();
+          previewWorker = null;
+        }
+      }
+      if (!slot.isConnected) continue;
+      if (!qrCache.has(address)) {
+        // Give the new page a paint before each label if workers are unavailable.
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+        if (!slot.isConnected) continue;
+      }
+      slot.innerHTML = qrImage(c, code);
+      slot.removeAttribute('data-qr-preview');
+    }
+  } finally {
+    drawingPreviews = false;
+  }
+}
+
+export function paperLabel(c, a, preview = false) {
+  const svg = preview ? qrCache.get(assetUrl(c, a.code)) : qrImage(c, a.code);
+  return `<article class="paper-label"><div class="qr-stack"><div class="qrcode" role="img" aria-label="Kode QR ${esc(a.code)}"${svg ? '' : ` data-qr-preview="${esc(a.code)}"`}>${svg || ''}</div><strong class="print-code">${esc(a.code)}</strong></div><div><div class="print-brand">PinjamBalik</div><strong>${esc(a.name)}</strong><small>${esc(a.location)}</small></div></article>`;
 }
 export function matchingLabelAssets(c) {
   const { category, q } = c.filters.labels;
@@ -241,14 +293,18 @@ export function matchingLabelAssets(c) {
     isMatch(q, [a.name, a.code, a.originalCode, a.location]));
 }
 
-export function labels(c) {
+export function labels(c, resultsOnly = false) {
   const f = c.filters.labels;
   const units = matchingLabelAssets(c);
   const size = 12;
   f.page = Math.min(f.page, Math.max(1, Math.ceil(units.length / size)));
   const visible = units.slice((f.page - 1) * size, f.page * size);
+  const results = `<div class="labels-grid">
+      ${visible.length ? visible.map(a => `<div class="label-card">${paperLabel(c, a, true)}<div>${link(assetPath(a.code), 'Buka aset')}<button class="text-link" data-save-qr="${esc(a.code)}">${icon('download', 15)}Simpan</button><button class="text-link" data-print="${esc(a.code)}">${icon('printer', 15)}Cetak</button></div></div>`).join('') : empty('Label tidak ditemukan')}
+    </div>${pager(units.length, f.page, size, 'labels')}`;
+  if (resultsOnly) return results;
   const unfiltered = (!f.category || f.category === 'all') && !f.q.trim();
-  const pack = unfiltered && new URL(c.session.baseUrl || location.origin).origin === serviceOrigin
+  const pack = unfiltered && new URL(c.session.baseUrl || location.origin).origin === 'https://rakruang-qr.geksonsimanjuntak00.chatgpt.site'
     ? '<a class="btn" href="https://rakruang-qr.geksonsimanjuntak00.chatgpt.site/label-inventaris.pdf?v=short-1" download>Unduh 695 label awal (PDF)</a>' : '';
   return pageTitle('Label QR', 'Tempel satu label pada tiap unit. Kamera ponsel akan membuka halaman barang tersebut.',
     `<div class="admin-page-actions" data-label-actions="labels">${pack}
@@ -256,9 +312,7 @@ export function labels(c) {
       <button type="button" class="btn primary" data-action="print-all"${units.length ? '' : ' disabled'}>${icon('printer',17)}Cetak ${countText(units.length, 'label')}</button></div>`) +
     `<section class="panel"><div class="panel-head"><div class="head-pair"><span class="title-icon">${icon('qr', 19)}</span><h2>Label per unit</h2></div><small data-result-count="labels">${countText(units.length, 'label')}</small></div>
     ${categoryButtons('labels', f.category || 'all')}
-    <div class="tools-row">${searchBox('labels', f.q, 'Cari kode atau nama aset…')}</div><div data-filter-results="labels"><div class="labels-grid">
-      ${visible.length ? visible.map(a => `<div class="label-card">${paperLabel(c, a)}<div>${link(assetPath(a.code), 'Buka aset')}<button class="text-link" data-save-qr="${esc(a.code)}">${icon('download', 15)}Simpan</button><button class="text-link" data-print="${esc(a.code)}">${icon('printer', 15)}Cetak</button></div></div>`).join('') : empty('Label tidak ditemukan')}
-    </div>${pager(units.length, f.page, size, 'labels')}</div></section>`;
+    <div class="tools-row">${searchBox('labels', f.q, 'Cari kode atau nama aset…')}</div><div data-filter-results="labels">${results}</div></section>`;
 }
 
 export function assetDetail(c, code) {
@@ -302,7 +356,7 @@ function approvalButton(l) {
   const borrow = loanStage(l) === 'requested';
   return `<button type="button" class="btn primary small" data-approve-${borrow ? 'borrow' : 'return'}="${esc(l.id)}">${icon('check', 16)}Setujui ${borrow ? 'peminjaman' : 'pengembalian'}</button>`;
 }
-function approvalQueue(c) {
+function approvalQueue(c, resultsOnly = false) {
   const waiting = c.data.loans.filter(l => ['requested','return_requested'].includes(loanStage(l)))
     .sort((x,y) => latestEvent(x).localeCompare(latestEvent(y)));
   if (!waiting.length) return '';
@@ -313,8 +367,10 @@ function approvalQueue(c) {
     return `<li class="approval-row"><div class="approval-info">${assetLink(a)}<div class="approval-person">${borrowerAtCheckout(l, true)}${l.return_requested_at ? returnIdentity(l) + officerLine(l.return_officer, 'pengembalian') : ''}</div></div>
       <div class="approval-state">${badge(stageLabels[loanStage(l)])}<time datetime="${esc(latestEvent(l))}">${esc(stamp(latestEvent(l)))}</time></div>${approvalButton(l)}</li>`;
   }).join('');
+  const results = items ? `<ul class="approval-list">${items}</ul>${pager(waiting.length, f.page, size, 'approvals')}` : empty('Semua pengajuan sudah ditangani', 'Pengajuan baru dari peminjam akan tampil di sini.');
+  if (resultsOnly) return results;
   return `<section class="panel approvals"><div class="panel-head"><div class="head-pair"><span class="title-icon">${icon('history',19)}</span><h2>Pengajuan lama</h2></div><small>${countText(waiting.length, 'pengajuan')}</small></div>
-    ${items ? `<ul class="approval-list">${items}</ul>${pager(waiting.length, f.page, size, 'approvals')}` : empty('Semua pengajuan sudah ditangani', 'Pengajuan baru dari peminjam akan tampil di sini.')}
+    <div data-filter-results="approvals">${results}</div>
     </section>`;
 }
 export function adminPage(c) {

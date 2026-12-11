@@ -1,4 +1,4 @@
-export const serviceOrigin = 'https://rakruang-qr.geksonsimanjuntak00.chatgpt.site';
+export const serviceOrigin = 'https://rakruang-qr.p23dacen.chatgpt.site';
 
 export function pageHref(path) {
   return path === '/pengelola' ? serviceOrigin + path : '#' + path;
