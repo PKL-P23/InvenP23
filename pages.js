@@ -319,24 +319,24 @@ export function labelSvg(c, a, preview = false) {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="label-art" width="60.5mm" height="29.5mm" viewBox="0 0 242 118" role="img" aria-label="${esc(a.code)} · ${esc(a.name)}">
     <rect width="242" height="118" fill="white"/>
     <g aria-hidden="true">
-      <path fill="#f6faf8" d="M100 9.5h132.5v99H100z"/>
-      <path fill="#e2efe9" d="M137 9.5h95.5v26h-16l-12-12h-53.5z"/>
-      <path fill="#c1dcd2" d="M177 9.5h55.5v17H216l-9-9h-22z"/>
-      <path fill="#87b6a8" d="M207 9.5h25.5v8H215z"/>
-      <path fill="#e0b873" d="M110 17h14l-3.5 3.5h-14z"/>
-      <path fill="none" stroke="#a7c8bc" stroke-width="1.2" d="M167 108.5l13-13h19l9-9h17m-38 22 8-8h14l8-8h9"/>
-      <g fill="#f6faf8" stroke="#80a99a" stroke-width="1.2">
+      <path fill="#f3f7fd" d="M100 9.5h132.5v99H100z"/>
+      <path fill="#e1ecfb" d="M137 9.5h95.5v26h-16l-12-12h-53.5z"/>
+      <path fill="#b6d0f0" d="M177 9.5h55.5v17H216l-9-9h-22z"/>
+      <path fill="#78a4dd" d="M207 9.5h25.5v8H215z"/>
+      <path fill="#306ab2" d="M110 17h14l-3.5 3.5h-14z"/>
+      <path fill="none" stroke="#97b8e2" stroke-width="1.2" d="M167 108.5l13-13h19l9-9h17m-38 22 8-8h14l8-8h9"/>
+      <g fill="#f3f7fd" stroke="#527fb8" stroke-width="1.2">
         <circle cx="225" cy="86.5" r="1.8"/><circle cx="226" cy="92.5" r="1.8"/>
       </g>
-      <path fill="#dfebe5" d="M100 100h22l8.5 8.5H100z"/>
+      <path fill="#dce9f9" d="M100 100h22l8.5 8.5H100z"/>
     </g>
     <g fill="none">
-      <rect x=".4" y=".4" width="241.2" height="117.2" stroke="#888" stroke-width=".65" stroke-dasharray="4 3"/>
-      <rect x="5.4" y="5.4" width="231.2" height="107.2" stroke="#171717" stroke-width="2"/>
-      <rect x="9.5" y="9.5" width="223" height="99" stroke="#333" stroke-width=".75"/>
+      <rect x=".4" y=".4" width="241.2" height="117.2" stroke="#7e91aa" stroke-width=".65" stroke-dasharray="4 3"/>
+      <rect x="5.4" y="5.4" width="231.2" height="107.2" stroke="#19385e" stroke-width="2"/>
+      <rect x="9.5" y="9.5" width="223" height="99" stroke="#52759e" stroke-width=".75"/>
     </g>
     <svg x="14" y="11.5" width="80" height="80" viewBox="0 0 80 80"${svg ? '' : ` data-qr-preview="${esc(a.code)}"`}>${svg || ''}</svg>
-    <g fill="#151515" font-family="Arial, sans-serif" font-weight="700">
+    <g fill="#142c49" font-family="Arial, sans-serif" font-weight="700">
       <text class="print-code" x="54" y="103" text-anchor="middle" font-size="12.5" style="font-family:Arial,sans-serif">${esc(a.code)}</text>
       <text font-size="${size}">${lines.map((line, i) => `<tspan x="105" y="${(firstY + i * lineHeight).toFixed(2)}">${esc(line)}</tspan>`).join('')}</text>
     </g>
