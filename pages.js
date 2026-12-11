@@ -1,4 +1,5 @@
 import { pageHref } from './hosting.js?v=fast-1';
+import { printName } from './label-names.js?v=ornamen-1';
 import { historyOverview } from './dashboard.js';
 import { loanStage, stageLabels, latestEvent } from './workflow.js';
 import {
@@ -286,7 +287,8 @@ export async function fillLabelPreviews(c, root) {
 let labelMeasure;
 function labelNameLines(name) {
   labelMeasure ??= document.createElement('canvas').getContext('2d');
-  const words = String(name).trim().split(/\s+/u);
+  // Wrap a measurement with its unit, for example 300 kg.
+  const words = name.match(/\d+(?:[.,]\d+)*\s+(?:mAh|mm|cm|m|kg|g|ml|L|GB|TB|W|inci|slot|port|buah)(?=\s|$)|\S+/giu) || [];
   for (let size = 13; ; size -= 0.5) {
     labelMeasure.font = 'bold ' + size + 'px Arial, sans-serif';
     const fits = text => labelMeasure.measureText(text).width <= 124;
@@ -309,14 +311,25 @@ function labelNameLines(name) {
 
 export function labelSvg(c, a, preview = false) {
   const svg = preview ? qrCache.get(assetUrl(c, a.code)) : qrImage(c, a.code);
-  const { lines, size } = labelNameLines(a.name);
+  const name = printName(a.name);
+  const { lines, size } = labelNameLines(name);
   const lineHeight = size * 1.12;
-  const firstY = 62 - (lines.length - 1) * lineHeight / 2 + size * 0.34;
+  const firstY = 59 - (lines.length - 1) * lineHeight / 2 + size * 0.34;
   // Four drawing units equal one millimetre. The QR viewport includes its quiet zone.
   return `<svg xmlns="http://www.w3.org/2000/svg" class="label-art" width="60.5mm" height="29.5mm" viewBox="0 0 242 118" role="img" aria-label="${esc(a.code)} · ${esc(a.name)}">
     <rect width="242" height="118" fill="white"/>
-    <path fill="#e2efed" d="M183 9.5H232.5V22H207Z"/>
-    <path fill="none" stroke="#b7d2cc" stroke-width=".8" d="M198 9.5L222 22H232.5"/>
+    <g aria-hidden="true">
+      <path fill="#f6faf8" d="M100 9.5h132.5v99H100z"/>
+      <path fill="#e2efe9" d="M137 9.5h95.5v26h-16l-12-12h-53.5z"/>
+      <path fill="#c1dcd2" d="M177 9.5h55.5v17H216l-9-9h-22z"/>
+      <path fill="#87b6a8" d="M207 9.5h25.5v8H215z"/>
+      <path fill="#e0b873" d="M110 17h14l-3.5 3.5h-14z"/>
+      <path fill="none" stroke="#a7c8bc" stroke-width="1.2" d="M167 108.5l13-13h19l9-9h17m-38 22 8-8h14l8-8h9"/>
+      <g fill="#f6faf8" stroke="#80a99a" stroke-width="1.2">
+        <circle cx="225" cy="86.5" r="1.8"/><circle cx="226" cy="92.5" r="1.8"/>
+      </g>
+      <path fill="#dfebe5" d="M100 100h22l8.5 8.5H100z"/>
+    </g>
     <g fill="none">
       <rect x=".4" y=".4" width="241.2" height="117.2" stroke="#888" stroke-width=".65" stroke-dasharray="4 3"/>
       <rect x="5.4" y="5.4" width="231.2" height="107.2" stroke="#171717" stroke-width="2"/>
@@ -336,7 +349,7 @@ export function matchingLabelAssets(c) {
   const { category, q } = c.filters.labels;
   return c.data.assets.filter(a => !a.archived &&
     (!category || category === 'all' || inventoryCategory(a) === category) &&
-    isMatch(q, [a.name, a.code, a.originalCode, a.location]));
+    isMatch(q, [a.name, printName(a.name), a.code, a.originalCode, a.location]));
 }
 
 export function labels(c, resultsOnly = false) {

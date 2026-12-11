@@ -16,7 +16,7 @@ import {
   paperLabel,
   labelSvg,
   assetUrl,
-} from './pages.js?v=label-2cm-1';
+} from './pages.js?v=ornamen-1';
 import { transactionForm, transactionScanner } from './transaction.js?v=short-1';
 
 const $ = (s) => document.querySelector(s),
