@@ -282,9 +282,55 @@ export async function fillLabelPreviews(c, root) {
   }
 }
 
-export function paperLabel(c, a, preview = false) {
+// Lay out the name in the SVG itself so printed labels and saved images use identical lines.
+let labelMeasure;
+function labelNameLines(name) {
+  labelMeasure ??= document.createElement('canvas').getContext('2d');
+  const words = String(name).trim().split(/\s+/u);
+  for (let size = 13; ; size -= 0.5) {
+    labelMeasure.font = 'bold ' + size + 'px Arial, sans-serif';
+    const fits = text => labelMeasure.measureText(text).width <= 124;
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const joined = line ? line + ' ' + word : word;
+      if (fits(joined)) { line = joined; continue; }
+      if (line) lines.push(line);
+      line = '';
+      for (const letter of word) {
+        if (line && !fits(line + letter)) { lines.push(line); line = ''; }
+        line += letter;
+      }
+    }
+    if (line) lines.push(line);
+    if (lines.length * size * 1.12 <= 78 || size <= 5) return { lines, size };
+  }
+}
+
+export function labelSvg(c, a, preview = false) {
   const svg = preview ? qrCache.get(assetUrl(c, a.code)) : qrImage(c, a.code);
-  return `<article class="paper-label"><div class="qr-stack"><div class="qrcode" role="img" aria-label="Kode QR ${esc(a.code)}"${svg ? '' : ` data-qr-preview="${esc(a.code)}"`}>${svg || ''}</div><strong class="print-code">${esc(a.code)}</strong></div><div><div class="print-brand">PinjamBalik</div><strong>${esc(a.name)}</strong><small>${esc(a.location)}</small></div></article>`;
+  const { lines, size } = labelNameLines(a.name);
+  const lineHeight = size * 1.12;
+  const firstY = 62 - (lines.length - 1) * lineHeight / 2 + size * 0.34;
+  // Four drawing units equal one millimetre. The QR viewport includes its quiet zone.
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="label-art" width="60.5mm" height="29.5mm" viewBox="0 0 242 118" role="img" aria-label="${esc(a.code)} · ${esc(a.name)}">
+    <rect width="242" height="118" fill="white"/>
+    <path fill="#e2efed" d="M183 9.5H232.5V22H207Z"/>
+    <path fill="none" stroke="#b7d2cc" stroke-width=".8" d="M198 9.5L222 22H232.5"/>
+    <g fill="none">
+      <rect x=".4" y=".4" width="241.2" height="117.2" stroke="#888" stroke-width=".65" stroke-dasharray="4 3"/>
+      <rect x="5.4" y="5.4" width="231.2" height="107.2" stroke="#171717" stroke-width="2"/>
+      <rect x="9.5" y="9.5" width="223" height="99" stroke="#333" stroke-width=".75"/>
+    </g>
+    <svg x="14" y="11.5" width="80" height="80" viewBox="0 0 80 80"${svg ? '' : ` data-qr-preview="${esc(a.code)}"`}>${svg || ''}</svg>
+    <g fill="#151515" font-family="Arial, sans-serif" font-weight="700">
+      <text class="print-code" x="54" y="103" text-anchor="middle" font-size="12.5" style="font-family:Arial,sans-serif">${esc(a.code)}</text>
+      <text font-size="${size}">${lines.map((line, i) => `<tspan x="105" y="${(firstY + i * lineHeight).toFixed(2)}">${esc(line)}</tspan>`).join('')}</text>
+    </g>
+  </svg>`;
+}
+export function paperLabel(c, a, preview = false) {
+  return `<article class="paper-label">${labelSvg(c, a, preview)}</article>`;
 }
 export function matchingLabelAssets(c) {
   const { category, q } = c.filters.labels;
@@ -303,11 +349,8 @@ export function labels(c, resultsOnly = false) {
       ${visible.length ? visible.map(a => `<div class="label-card">${paperLabel(c, a, true)}<div>${link(assetPath(a.code), 'Buka aset')}<button class="text-link" data-save-qr="${esc(a.code)}">${icon('download', 15)}Simpan</button><button class="text-link" data-print="${esc(a.code)}">${icon('printer', 15)}Cetak</button></div></div>`).join('') : empty('Label tidak ditemukan')}
     </div>${pager(units.length, f.page, size, 'labels')}`;
   if (resultsOnly) return results;
-  const unfiltered = (!f.category || f.category === 'all') && !f.q.trim();
-  const pack = unfiltered && new URL(c.session.baseUrl || location.origin).origin === 'https://rakruang-qr.geksonsimanjuntak00.chatgpt.site'
-    ? '<a class="btn" href="https://rakruang-qr.geksonsimanjuntak00.chatgpt.site/label-inventaris.pdf?v=short-1" download>Unduh 695 label awal (PDF)</a>' : '';
-  return pageTitle('Label QR', 'Tempel satu label pada tiap unit. Kamera ponsel akan membuka halaman barang tersebut.',
-    `<div class="admin-page-actions" data-label-actions="labels">${pack}
+  return pageTitle('Label QR', 'Cetak pada kertas A4 dengan skala 100% agar QR berukuran 2 cm. Gunting mengikuti garis putus-putus.',
+    `<div class="admin-page-actions" data-label-actions="labels">
       ${units.length > size ? button('print-page', 'Cetak halaman ini', 'printer') : ''}
       <button type="button" class="btn primary" data-action="print-all"${units.length ? '' : ' disabled'}>${icon('printer',17)}Cetak ${countText(units.length, 'label')}</button></div>`) +
     `<section class="panel"><div class="panel-head"><div class="head-pair"><span class="title-icon">${icon('qr', 19)}</span><h2>Label per unit</h2></div><small data-result-count="labels">${countText(units.length, 'label')}</small></div>

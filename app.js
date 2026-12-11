@@ -14,8 +14,9 @@ import {
   assetDetail,
   adminPage,
   paperLabel,
+  labelSvg,
   assetUrl,
-} from './pages.js?v=fast-1';
+} from './pages.js?v=label-2cm-1';
 import { transactionForm, transactionScanner } from './transaction.js?v=short-1';
 
 const $ = (s) => document.querySelector(s),
@@ -504,41 +505,43 @@ function labelDialog(code) {
       `<p class="help">${esc(assetUrl(c, code))}</p><div class="row-actions"><button class="btn primary" data-save-qr="${esc(code)}">${icon('download', 17)}Simpan QR</button><button class="btn" data-print="${esc(code)}">${icon('printer', 17)}Cetak label</button><a class="btn" data-nav href="${pageHref(assetPath(code))}">Buka aset</a></div>`,
   );
 }
+function preparePrintSheet(units) {
+  const pages = [];
+  // Seven rows of three labels fit inside the A4 print margins.
+  for (let start = 0; start < units.length; start += 21) {
+    const labels = units.slice(start, start + 21).map(a => paperLabel(c, a)).join('');
+    pages.push('<div class="label-print-page">' + labels + '</div>');
+  }
+  $('#printSheet').innerHTML = pages.join('');
+}
 function printLabels(codes) {
   const units = codes.map((x) => c.byCode.get(x)).filter(Boolean);
   if (!units.length) {
     toast('Tidak ada label untuk dicetak.');
     return;
   }
-  $('#printSheet').innerHTML = units.map((a) => paperLabel(c, a)).join('');
+  preparePrintSheet(units);
   window.print();
 }
+window.addEventListener('beforeprint', () => {
+  if (!$('#printSheet').firstChild && c.data && route() === '/label') preparePrintSheet(matchingLabelAssets(c));
+});
 window.addEventListener('afterprint', () => $('#printSheet').replaceChildren());
 async function saveQr(code) {
   const a = c.byCode.get(code);
   if (!a) return;
-  const qr = window.qrcode(0, 'M');
-  qr.addData(assetUrl(c, code));
-  qr.make();
-  const count = qr.getModuleCount(), cell = 12, margin = 4 * cell;
   const canvas = document.createElement('canvas');
-  canvas.width = (count + 8) * cell;
-  canvas.height = canvas.width + 120;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#111';
-  for (let row = 0; row < count; row++)
-    for (let col = 0; col < count; col++)
-      if (qr.isDark(row, col)) ctx.fillRect(margin + col * cell, margin + row * cell, cell, cell);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#142639';
-  ctx.font = 'bold 30px "DM Sans", sans-serif';
-  ctx.fillText(a.name, canvas.width/2, canvas.width + 25, canvas.width - 40);
-  ctx.font = '24px monospace';
-  ctx.fillText(a.code, canvas.width/2, canvas.width + 67, canvas.width - 40);
-  ctx.font = '17px "DM Sans", sans-serif';
-  ctx.fillText('PinjamBalik', canvas.width / 2, canvas.width + 99);
+  canvas.width = 968;
+  canvas.height = 472;
+  const source = URL.createObjectURL(new Blob([labelSvg(c, a)], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  } finally {
+    URL.revokeObjectURL(source);
+  }
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Label belum dapat disimpan. Gunakan Cetak label.');
   const address = URL.createObjectURL(blob), save = document.createElement('a');
