@@ -355,20 +355,28 @@ export function matchingLabelAssets(c) {
 export function labels(c, resultsOnly = false) {
   const f = c.filters.labels;
   const units = matchingLabelAssets(c);
+  const selected = c.selectedLabels.size;
   const size = 12;
   f.page = Math.min(f.page, Math.max(1, Math.ceil(units.length / size)));
   const visible = units.slice((f.page - 1) * size, f.page * size);
   const results = `<div class="labels-grid">
-      ${visible.length ? visible.map(a => `<div class="label-card">${paperLabel(c, a, true)}<div>${link(assetPath(a.code), 'Buka aset')}<button class="text-link" data-save-qr="${esc(a.code)}">${icon('download', 15)}Simpan</button><button class="text-link" data-print="${esc(a.code)}">${icon('printer', 15)}Cetak</button></div></div>`).join('') : empty('Label tidak ditemukan')}
+      ${visible.length ? visible.map(a => `<div class="label-card">
+        <label class="label-choice"><input type="checkbox" id="label-choice-${esc(a.code)}" data-label-select="${esc(a.code)}" aria-label="Pilih label ${esc(a.code)} · ${esc(printName(a.name))}"${c.selectedLabels.has(a.code) ? ' checked' : ''}><span>Pilih label</span></label>
+        ${paperLabel(c, a, true)}<div>${link(assetPath(a.code), 'Buka aset')}<button class="text-link" data-save-qr="${esc(a.code)}">${icon('download', 15)}Simpan</button><button class="text-link" data-print="${esc(a.code)}">${icon('printer', 15)}Cetak</button></div></div>`).join('') : empty('Label tidak ditemukan')}
     </div>${pager(units.length, f.page, size, 'labels')}`;
   if (resultsOnly) return results;
   return pageTitle('Label QR', 'Cetak pada kertas A4 dengan skala 100% agar QR berukuran 2 cm. Gunting mengikuti garis putus-putus.',
     `<div class="admin-page-actions" data-label-actions="labels">
       ${units.length > size ? button('print-page', 'Cetak halaman ini', 'printer') : ''}
-      <button type="button" class="btn primary" data-action="print-all"${units.length ? '' : ' disabled'}>${icon('printer',17)}Cetak ${countText(units.length, 'label')}</button></div>`) +
+      <button type="button" class="btn" data-action="print-all"${units.length ? '' : ' disabled'}>${icon('printer',17)}Cetak ${countText(units.length, 'label')}</button></div>`) +
     `<section class="panel"><div class="panel-head"><div class="head-pair"><span class="title-icon">${icon('qr', 19)}</span><h2>Label per unit</h2></div><small data-result-count="labels">${countText(units.length, 'label')}</small></div>
     ${categoryButtons('labels', f.category || 'all')}
-    <div class="tools-row">${searchBox('labels', f.q, 'Cari kode atau nama aset…')}</div><div data-filter-results="labels">${results}</div></section>`;
+    <div class="tools-row">${searchBox('labels', f.q, 'Cari kode atau nama aset…')}</div>
+    <div class="label-selection" role="group" aria-label="Pilihan cetak">
+      <strong role="status" aria-live="polite" aria-atomic="true">${selected} label dipilih</strong>
+      <button type="button" class="text-link" data-action="clear-label-selection"${selected ? '' : ' disabled'}>Kosongkan pilihan</button>
+      <button type="button" class="btn primary" data-action="print-selected"${selected ? '' : ' disabled'}>${icon('printer', 17)}Cetak pilihan</button>
+    </div><div data-filter-results="labels">${results}</div></section>`;
 }
 
 export function assetDetail(c, code) {

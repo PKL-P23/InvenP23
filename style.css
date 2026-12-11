@@ -108,6 +108,40 @@
   border-radius: 9px;
   padding: 12px;
 }
+.label-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding-inline: 4px 12px;
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.label-choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.label-card:has(.label-choice input:checked) {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.label-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 16px 16px;
+  padding: 10px 12px;
+  border-block: 1px solid var(--line);
+}
+.label-selection strong { margin-right: auto; font-size: .875rem; }
+.label-selection .text-link { min-height: 44px; }
+@media (max-width: 520px) {
+  .label-selection .btn { width: 100%; }
+}
 .label-card > div:last-child {
   display: flex;
   justify-content: space-between;

@@ -16,14 +16,28 @@ import {
   paperLabel,
   labelSvg,
   assetUrl,
-} from './pages.js?v=label-biru-1';
+} from './pages.js?v=pilih-label-1';
 import { transactionForm, transactionScanner } from './transaction.js?v=short-1';
 
 const $ = (s) => document.querySelector(s),
   modal = $('#modal');
 const filter = () => ({ q: '', status: 'all', page: 1, from: '', to: '' });
 const catalogFilter = () => ({ ...filter(), category: 'all', pageSize: '50' });
+const selectionKey = 'PinjamBalik.labelSelection.v1';
+function readLabelSelection() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(selectionKey));
+    if (Array.isArray(saved)) return new Set(saved.filter(code => typeof code === 'string'));
+  } catch { /* Keep selection usable when browser storage is unavailable. */ }
+  return new Set();
+}
+function saveLabelSelection() {
+  try {
+    sessionStorage.setItem(selectionKey, JSON.stringify([...c.selectedLabels]));
+  } catch { /* Selection is still available in this tab's memory. */ }
+}
 const c = {
+  selectedLabels: readLabelSelection(),
   data: null,
   etag: null,
   session: { admin: null, baseUrl: serviceOrigin },
@@ -167,6 +181,13 @@ async function refresh(force = false) {
       c.byCode.set(asset.originalCode, asset);
       c.byCode.set(asset.code, asset);
     }
+    // An archived or removed unit must not stay in a pending print selection.
+    const priorCount = c.selectedLabels.size;
+    for (const code of c.selectedLabels) {
+      const asset = c.byCode.get(code);
+      if (!asset || asset.archived) c.selectedLabels.delete(code);
+    }
+    if (c.selectedLabels.size !== priorCount) saveLabelSelection();
     const orderByGroup = 'ANTL';
     data.assets.sort((a, b) => orderByGroup.indexOf(a.code[0]) - orderByGroup.indexOf(b.code[0]) ||
       Number(a.code.slice(1)) - Number(b.code.slice(1)));
@@ -505,6 +526,13 @@ function labelDialog(code) {
       `<p class="help">${esc(assetUrl(c, code))}</p><div class="row-actions"><button class="btn primary" data-save-qr="${esc(code)}">${icon('download', 17)}Simpan QR</button><button class="btn" data-print="${esc(code)}">${icon('printer', 17)}Cetak label</button><a class="btn" data-nav href="${pageHref(assetPath(code))}">Buka aset</a></div>`,
   );
 }
+function updateLabelSelectionControls() {
+  const count = c.selectedLabels.size;
+  const bar = page.querySelector('.label-selection');
+  bar.querySelector('[role="status"]').textContent = count + ' label dipilih';
+  bar.querySelector('[data-action="print-selected"]').disabled = count === 0;
+  bar.querySelector('[data-action="clear-label-selection"]').disabled = count === 0;
+}
 function preparePrintSheet(units) {
   const pages = [];
   // Seven rows of three labels fit inside the A4 print margins.
@@ -524,7 +552,11 @@ function printLabels(codes) {
   window.print();
 }
 window.addEventListener('beforeprint', () => {
-  if (!$('#printSheet').firstChild && c.data && route() === '/label') preparePrintSheet(matchingLabelAssets(c));
+  if ($('#printSheet').firstChild || !c.data || route() !== '/label') return;
+  const units = c.selectedLabels.size
+    ? Array.from(c.selectedLabels, code => c.byCode.get(code))
+    : matchingLabelAssets(c);
+  preparePrintSheet(units);
 });
 window.addEventListener('afterprint', () => $('#printSheet').replaceChildren());
 async function saveQr(code) {
@@ -716,6 +748,16 @@ document.addEventListener('click', async (e) => {
     case 'add':
       adminDialog('add');
       break;
+    case 'print-selected':
+      printLabels([...c.selectedLabels]);
+      break;
+    case 'clear-label-selection':
+      c.selectedLabels.clear();
+      saveLabelSelection();
+      for (const item of page.querySelectorAll('[data-label-select]:checked')) item.checked = false;
+      updateLabelSelectionControls();
+      (page.querySelector('[data-label-select]') || page.querySelector('[data-search="labels"]'))?.focus({ preventScroll: true });
+      break;
     case 'print-all':
       printLabels(matchingLabelAssets(c).map(a => a.code));
       break;
@@ -744,6 +786,14 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.dataset.labelSelect) {
+    const code = el.dataset.labelSelect;
+    if (el.checked) c.selectedLabels.add(code);
+    else c.selectedLabels.delete(code);
+    saveLabelSelection();
+    updateLabelSelectionControls();
+    return;
+  }
   if (el.dataset.pageSize) {
     const f = c.filters[el.dataset.pageSize];
     f.pageSize = el.value;
